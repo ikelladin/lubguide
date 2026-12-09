@@ -1354,12 +1354,44 @@
       });
     }
 
-    // Rysowanie trasy między dwoma punktami (OSRM OpenStreetMap z zapasowym rysowaniem linii)
+    // Wybór dedykowanego serwera routingu OpenStreetMap (pieszy / rowerowy / samochodowy)
+    async function fetchOsmRoute(coordsParam, mode = 'foot') {
+      const serverMap = {
+        foot: 'https://routing.openstreetmap.de/routed-foot/route/v1/driving',
+        bike: 'https://routing.openstreetmap.de/routed-bike/route/v1/driving',
+        transit: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+        car: 'https://routing.openstreetmap.de/routed-car/route/v1/driving'
+      };
+
+      const endpoints = [
+        `${serverMap[mode] || serverMap.foot}/${coordsParam}?overview=full&geometries=geojson`,
+        `https://router.project-osrm.org/route/v1/driving/${coordsParam}?overview=full&geometries=geojson`
+      ];
+
+      for (const url of endpoints) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 4500);
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timeoutId);
+
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (data.routes && data.routes.length > 0) {
+            return data.routes[0];
+          }
+        } catch (e) {
+          // Próbujemy kolejnego serwera z listy
+        }
+      }
+      throw new Error('Brak odpowiedzi z serwerów routingu OSM');
+    }
+
+    // Rysowanie trasy między dwoma punktami (dedykowany routing pieszy/rowerowy/drogowy OSM)
     async function drawLegOnMap(fromPoint, toPlace, mode = 'foot') {
       if (!routeLayer) return;
       routeLayer.clearLayers();
 
-      const profile = mode === 'bike' ? 'bike' : (mode === 'car' || mode === 'transit' ? 'car' : 'foot');
       const lineColor = mode === 'bike' ? '#007A33' : (mode === 'foot' ? '#D52B1E' : (mode === 'transit' ? '#009FE3' : '#1D1D1B'));
 
       const startDot = L.circleMarker([fromPoint.lat, fromPoint.lng], {
@@ -1372,35 +1404,22 @@
       routeLayer.addLayer(startDot);
 
       try {
-        const url = `https://router.project-osrm.org/route/v1/${profile}/${fromPoint.lng},${fromPoint.lat};${toPlace.lng},${toPlace.lat}?overview=full&geometries=geojson`;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        const coordsParam = `${fromPoint.lng},${fromPoint.lat};${toPlace.lng},${toPlace.lat}`;
+        const routeObj = await fetchOsmRoute(coordsParam, mode);
+        const coords = routeObj.geometry.coordinates.map(c => [c[1], c[0]]);
+        const polyline = L.polyline(coords, {
+          color: lineColor,
+          weight: 5,
+          opacity: 0.92,
+          dashArray: mode === 'transit' ? '8, 8' : null
+        });
+        routeLayer.addLayer(polyline);
+        map.fitBounds(polyline.getBounds(), { padding: [55, 55] });
 
-        const res = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
-
-        if (!res.ok) throw new Error('OSRM error');
-        const data = await res.json();
-
-        if (data.routes && data.routes.length > 0) {
-          const routeObj = data.routes[0];
-          const coords = routeObj.geometry.coordinates.map(c => [c[1], c[0]]);
-          const polyline = L.polyline(coords, {
-            color: lineColor,
-            weight: 5,
-            opacity: 0.92,
-            dashArray: mode === 'transit' ? '8, 8' : null
-          });
-          routeLayer.addLayer(polyline);
-          map.fitBounds(polyline.getBounds(), { padding: [55, 55] });
-
-          if (state.activeLeg && typeof routeObj.distance === 'number') {
-            state.activeLeg.streetDistanceKm = routeObj.distance / 1000;
-            updateActiveLegBanner();
-          }
-          return;
+        if (state.activeLeg && typeof routeObj.distance === 'number') {
+          state.activeLeg.streetDistanceKm = routeObj.distance / 1000;
+          updateActiveLegBanner();
         }
-        throw new Error('Brak geometrii trasy');
       } catch (err) {
         const fallbackCoords = [
           [fromPoint.lat, fromPoint.lng],
@@ -1425,32 +1444,18 @@
       const places = pointIds.map(id => PLACES_DATA.find(p => p.id === id)).filter(Boolean);
       if (places.length < 2) return;
 
-      const profile = mode === 'bike' ? 'bike' : (mode === 'car' || mode === 'transit' ? 'car' : 'foot');
       const coordsParam = places.map(p => `${p.lng},${p.lat}`).join(';');
 
       try {
-        const url = `https://router.project-osrm.org/route/v1/${profile}/${coordsParam}?overview=full&geometries=geojson`;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-        const res = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
-
-        if (!res.ok) throw new Error('OSRM multi-route error');
-        const data = await res.json();
-
-        if (data.routes && data.routes.length > 0) {
-          const latLngs = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-          const polyline = L.polyline(latLngs, {
-            color: '#D52B1E',
-            weight: 5,
-            opacity: 0.9
-          });
-          routeLayer.addLayer(polyline);
-          map.fitBounds(polyline.getBounds(), { padding: [50, 50] });
-          return;
-        }
-        throw new Error('Brak trasy OSRM');
+        const routeObj = await fetchOsmRoute(coordsParam, mode);
+        const latLngs = routeObj.geometry.coordinates.map(c => [c[1], c[0]]);
+        const polyline = L.polyline(latLngs, {
+          color: '#D52B1E',
+          weight: 5,
+          opacity: 0.9
+        });
+        routeLayer.addLayer(polyline);
+        map.fitBounds(polyline.getBounds(), { padding: [50, 50] });
       } catch (e) {
         const fallbackLatLngs = places.map(p => [p.lat, p.lng]);
         const polyline = L.polyline(fallbackLatLngs, {
@@ -1601,7 +1606,13 @@
         <span>${to.name}</span>
       `;
 
-      const distSourceLabel = typeof streetDistanceKm === 'number' ? ' (trasa OSM)' : '';
+      const modeRouteNames = {
+        foot: 'trasa piesza OSM',
+        bike: 'trasa rowerowa OSM',
+        transit: 'trasa drogowa OSM',
+        car: 'trasa samochodowa OSM'
+      };
+      const distSourceLabel = typeof streetDistanceKm === 'number' ? ` (${modeRouteNames[state.transportMode] || 'trasa OSM'})` : '';
       document.getElementById('leg-stats').textContent =
         `Dystans: ${formatDistance(effectiveKm)}${distSourceLabel} · Szacowany czas: ok. ${formatDuration(mins)}`;
 
