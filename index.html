@@ -171,6 +171,17 @@
       z-index: 10;
     }
 
+    #map-wrapper {
+      height: 360px;
+      min-height: 320px;
+    }
+
+    @media (min-width: 1024px) {
+      #map-wrapper {
+        height: calc(100vh - 112px);
+      }
+    }
+
     .custom-div-icon {
       background: transparent !important;
       border: none !important;
@@ -505,7 +516,7 @@
     </aside>
 
     <!-- PRAWY OBSZAR: INTERAKTYWNA MAPA OPENSTREETMAP (LEAFLET.JS) -->
-    <section class="flex-1 relative h-[52vh] min-h-[360px] lg:h-[calc(100vh-112px)] order-1 lg:order-2 z-10" aria-label="Interaktywna mapa kultury Lublina">
+    <section id="map-wrapper" class="w-full lg:flex-1 relative order-1 lg:order-2 z-10 shrink-0" aria-label="Interaktywna mapa kultury Lublina">
       <div id="lublin-map" class="w-full h-full"></div>
 
       <!-- Pływające przyciski na mapie: Warstwa OSM + Moja lokalizacja + Wyśrodkuj Lublin -->
@@ -634,6 +645,22 @@
             Zamknij
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PEŁNOEKRANOWEGO PODGLĄDU ZDJĘCIA (LIGHTBOX) -->
+  <div id="photo-lightbox-modal" onclick="closePhotoLightbox(event)" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+    <div onclick="event.stopPropagation()" class="relative max-w-4xl w-full bg-lublin-graphite rounded-3xl overflow-hidden shadow-2xl border border-stone-700 flex flex-col max-h-[92vh]">
+      <div class="px-4 py-3 bg-black/60 text-white flex items-center justify-between gap-3 border-b border-stone-800">
+        <div class="min-w-0">
+          <h3 id="lightbox-title" class="font-extrabold text-sm sm:text-base truncate"></h3>
+          <p id="lightbox-subtitle" class="text-[11px] text-stone-300 truncate"></p>
+        </div>
+        <button onclick="closePhotoLightbox()" class="w-9 h-9 rounded-full bg-white/15 hover:bg-lublin-red text-white font-extrabold flex items-center justify-center shrink-0 transition" aria-label="Zamknij podgląd zdjęcia">✕</button>
+      </div>
+      <div class="flex-1 bg-black flex items-center justify-center overflow-hidden p-2 sm:p-4">
+        <img id="lightbox-img" src="" alt="" class="max-h-[75vh] w-auto max-w-full object-contain rounded-xl shadow-lg" />
       </div>
     </div>
   </div>
@@ -1120,6 +1147,56 @@
     }
 
     // =========================================================================
+    // 3. OBLICZENIA GEOGRAFICZNE (HAVERSINE) I FORMATOWANIE CZASU / DYSTANSU
+    // =========================================================================
+    function calculateDistanceKm(lat1, lng1, lat2, lng2) {
+      const R = 6371; // Promień Ziemi w km
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLng = ((lng2 - lng1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLng / 2) *
+          Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function estimateTravelMinutes(distanceKm, mode = 'foot') {
+      const effectiveKm = distanceKm * 1.25;
+      switch (mode) {
+        case 'foot':
+          return Math.max(1, Math.round((effectiveKm / 4.5) * 60));
+        case 'bike':
+          return Math.max(1, Math.round((effectiveKm / 15) * 60));
+        case 'transit':
+          return Math.max(5, Math.round((effectiveKm / 18) * 60 + 6));
+        case 'car':
+          return Math.max(2, Math.round((effectiveKm / 26) * 60 + 2));
+        default:
+          return Math.max(1, Math.round((effectiveKm / 4.5) * 60));
+      }
+    }
+
+    function formatDistance(km) {
+      if (km < 1) {
+        const meters = Math.max(10, Math.round(km * 1000));
+        return `${meters} m`;
+      }
+      return `${km.toFixed(1).replace('.', ',')} km`;
+    }
+
+    function formatDuration(minutes) {
+      if (minutes < 60) {
+        return `${minutes} min`;
+      }
+      const hours = Math.floor(minutes / 60);
+      const remMins = minutes % 60;
+      return remMins > 0 ? `${hours} godz. ${remMins} min` : `${hours} godz.`;
+    }
+
+    // =========================================================================
     // 4. GENERATOR ILUSTRACJI SVG (UNIKALNY MOTYW DLA KAŻDEGO MIEJSCA) ORAZ DŹWIĘK
     // =========================================================================
     function getPlaceFallbackSvgDataUri(place) {
@@ -1280,32 +1357,63 @@
         zoomControl: true
       });
 
-      // Warstwa domyślna: Oficjalny OpenStreetMap (bez klucza API, działa natywnie na GitHub Pages)
+      // Warstwa 1: Oficjalny OpenStreetMap (działa natywnie na GitHub Pages bez klucza API)
       osmTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
         maxZoom: 19
       });
 
-      // Warstwa zapasowa: Esri World Street Map (100% darmowa, bez klucza API i bez blokad nagłówka Referer)
+      // Warstwa 2: Esri World Street Map (100% darmowa, bez klucza API i bez blokad Referer w podglądzie AI / iframe)
       altTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, (c) OpenStreetMap contributors, and the GIS User Community',
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, (c) OpenStreetMap contributors',
         maxZoom: 19
       });
 
-      // Automatyczny fallback: jeśli środowisko (np. podgląd iframe) blokuje tile.openstreetmap.org, przełącz na warstwę zapasową
+      // Wykrywanie środowiska podglądu (iframe) lub braku Referer – wtedy od startu używamy warstwy bez blokad
+      const isEmbeddedPreview = (() => {
+        try {
+          return window.self !== window.top;
+        } catch (e) {
+          return true;
+        }
+      })();
+
       osmTileLayer.on('tileerror', () => {
         osmErrorCount++;
-        if (osmErrorCount >= 2 && currentTileType === 'osm') {
+        if (osmErrorCount >= 1 && currentTileType === 'osm') {
           setMapTileLayer('alt', true);
         }
       });
 
-      osmTileLayer.addTo(map);
+      if (isEmbeddedPreview) {
+        currentTileType = 'alt';
+        altTileLayer.addTo(map);
+        const osmBtn = document.getElementById('tile-btn-osm');
+        const altBtn = document.getElementById('tile-btn-alt');
+        if (osmBtn && altBtn) {
+          altBtn.className = 'px-2.5 py-1.5 rounded-lg bg-lublin-red text-white transition hc-btn-primary';
+          osmBtn.className = 'px-2.5 py-1.5 rounded-lg text-stone-700 hover:bg-stone-100 transition hc-btn-secondary';
+        }
+      } else {
+        osmTileLayer.addTo(map);
+      }
 
       markersLayer = L.layerGroup().addTo(map);
       routeLayer = L.layerGroup().addTo(map);
 
       renderMarkers();
+
+      // Automatyczne przeliczanie rozmiaru mapy przy zmianie szerokości okna (np. pół ekranu / tablet)
+      const mapEl = document.getElementById('lublin-map');
+      if (typeof ResizeObserver !== 'undefined' && mapEl) {
+        const ro = new ResizeObserver(() => {
+          if (map) map.invalidateSize();
+        });
+        ro.observe(mapEl);
+      }
+      setTimeout(() => {
+        if (map) map.invalidateSize();
+      }, 250);
     }
 
     function setMapTileLayer(type, isAutoFallback = false) {
@@ -1834,14 +1942,14 @@
 
       container.innerHTML = `
         <article class="bg-white rounded-2xl overflow-hidden border-2 ${isVisited ? 'border-lublin-green' : 'border-lublin-red'} shadow-md hc-card" aria-label="Karta wybranego obiektu">
-          <!-- Miniaturka zdjęcia obiektu na górze karty z automatycznym fallbackiem SVG -->
-          <div class="relative h-40 sm:h-44 w-full bg-stone-200 overflow-hidden">
+          <!-- Miniaturka zdjęcia obiektu na górze karty (kliknięcie otwiera pełny rozmiar) -->
+          <div onclick="openPhotoLightbox('${p.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPhotoLightbox('${p.id}');}" title="Kliknij, aby powiększyć zdjęcie" class="relative h-40 sm:h-44 w-full bg-stone-200 overflow-hidden cursor-zoom-in group">
             <img
               src="${imgSrc}"
               alt="${p.name}"
               loading="lazy"
               onerror="this.onerror=null; this.src='${fallbackSvg}';"
-              class="w-full h-full object-cover"
+              class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
             <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent"></div>
             <div class="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
@@ -1854,6 +1962,9 @@
                 ? `<span class="px-2.5 py-1 rounded-xl bg-lublin-green text-white text-xs font-extrabold shadow">Odwiedzone ✓</span>`
                 : `<span class="px-2.5 py-1 rounded-xl bg-white/95 text-lublin-red text-xs font-extrabold shadow">Wybrany cel</span>`
               }
+            </div>
+            <div class="absolute bottom-2 left-2.5 px-2 py-0.5 rounded-lg bg-black/60 text-white text-[10px] font-bold flex items-center gap-1 backdrop-blur-xs">
+              <span>🔍 Powiększ zdjęcie</span>
             </div>
             <div class="absolute bottom-2 right-2.5 text-[10px] text-white/80 font-medium">
               ${p.imageCredit || ''}
@@ -2205,16 +2316,19 @@
 
             inlineDrawerHtml = `
               <div class="mt-2.5 pt-2.5 border-t border-stone-200 space-y-2.5 text-xs">
-                <!-- Miniaturka zdjęcia obiektu wewnątrz karty trasy -->
-                <div class="relative h-36 w-full rounded-xl overflow-hidden bg-stone-200 border border-stone-200">
+                <!-- Miniaturka zdjęcia obiektu wewnątrz karty trasy (kliknięcie otwiera pełny rozmiar) -->
+                <div onclick="openPhotoLightbox('${place.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPhotoLightbox('${place.id}');}" title="Kliknij, aby powiększyć zdjęcie" class="relative h-36 w-full rounded-xl overflow-hidden bg-stone-200 border border-stone-200 cursor-zoom-in group">
                   <img
                     src="${imgSrc}"
                     alt="${place.name}"
                     loading="lazy"
                     onerror="this.onerror=null; this.src='${fallbackSvg}';"
-                    class="w-full h-full object-cover"
+                    class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
-                  <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent"></div>
+                  <div class="absolute top-2 right-2 px-2 py-0.5 rounded-lg bg-black/60 text-white text-[10px] font-bold backdrop-blur-xs">
+                    🔍 Powiększ
+                  </div>
                   <div class="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between text-white text-[11px] font-bold">
                     <span>📍 ${place.address}</span>
                     <span class="text-[10px] opacity-85">${place.imageCredit || ''}</span>
@@ -2338,8 +2452,47 @@
     }
 
     // =========================================================================
-    // 10. OBSŁUGA PODGLĄDU AR (MURAL ALEKSANDRY MIROSŁAW 6,24 s)
+    // 10. OBSŁUGA PODGLĄDU AR (MURAL ALEKSANDRY MIROSŁAW 6,24 s) ORAZ LIGHTBOX ZDJĘĆ
     // =========================================================================
+    function openPhotoLightbox(placeId) {
+      const place = PLACES_DATA.find(p => p.id === placeId);
+      if (!place) return;
+
+      const modal = document.getElementById('photo-lightbox-modal');
+      const imgEl = document.getElementById('lightbox-img');
+      const titleEl = document.getElementById('lightbox-title');
+      const subtitleEl = document.getElementById('lightbox-subtitle');
+
+      const fallbackSvg = getPlaceFallbackSvgDataUri(place);
+      const rawSrc = getPlaceImageSrc(place);
+      // Dla zdjęć z Wikimedia ładujemy wyższą rozdzielczość (1280px) w widoku pełnoekranowym
+      const hiResSrc = rawSrc.includes('?width=640') ? rawSrc.replace('?width=640', '?width=1280') : rawSrc;
+
+      titleEl.textContent = `#${place.id} · ${state.lang === 'en' ? place.nameEn : place.name}`;
+      subtitleEl.textContent = `${place.address}${place.imageCredit ? ' · ' + place.imageCredit : ''}`;
+
+      imgEl.onerror = () => {
+        imgEl.onerror = null;
+        imgEl.src = fallbackSvg;
+      };
+      imgEl.src = hiResSrc;
+      imgEl.alt = place.name;
+
+      modal.classList.remove('hidden');
+    }
+
+    function closePhotoLightbox() {
+      const modal = document.getElementById('photo-lightbox-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closePhotoLightbox();
+        closeArModal();
+      }
+    });
+
     let arInterval = null;
 
     function openArModal() {
