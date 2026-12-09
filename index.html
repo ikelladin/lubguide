@@ -510,13 +510,13 @@
 
       <!-- Pływające przyciski na mapie: Warstwa OSM + Moja lokalizacja + Wyśrodkuj Lublin -->
       <div class="absolute top-3 right-3 z-20 flex flex-col gap-2 items-end">
-        <!-- Przełącznik warstwy mapy (OSM Voyager bez blokad / OSM Classic) -->
+        <!-- Przełącznik warstwy mapy (Oficjalny OpenStreetMap / Mapa zapasowa bez blokad) -->
         <div class="bg-white/95 backdrop-blur p-1 rounded-xl border border-stone-200 shadow-md flex items-center gap-1 text-[11px] font-extrabold hc-card" role="group" aria-label="Warstwa mapy">
-          <button onclick="setMapTileLayer('voyager')" id="tile-btn-voyager" class="px-2.5 py-1.5 rounded-lg bg-lublin-red text-white transition hc-btn-primary" title="Mapa oparta na danych OpenStreetMap (CDN bez blokad)">
-            OSM Voyager
+          <button onclick="setMapTileLayer('osm')" id="tile-btn-osm" class="px-2.5 py-1.5 rounded-lg bg-lublin-red text-white transition hc-btn-primary" title="Oficjalne kafelki OpenStreetMap (bez klucza API)">
+            OpenStreetMap
           </button>
-          <button onclick="setMapTileLayer('osm')" id="tile-btn-osm" class="px-2.5 py-1.5 rounded-lg text-stone-700 hover:bg-stone-100 transition hc-btn-secondary" title="Klasyczne kafelki OpenStreetMap (wymaga hostingu HTTP/HTTPS)">
-            OSM Classic
+          <button onclick="setMapTileLayer('alt')" id="tile-btn-alt" class="px-2.5 py-1.5 rounded-lg text-stone-700 hover:bg-stone-100 transition hc-btn-secondary" title="Zapasowa mapa uliczna (działa również w trybie podglądu bez Referer)">
+            Mapa uliczna
           </button>
         </div>
 
@@ -644,599 +644,13 @@
   <!-- SKRYPT LOGIKI APLIKACJI -->
   <script>
     // =========================================================================
-    // 1. DANE BAZOWE: 15 PUNKTÓW KULTURY LUBLINA ORAZ 3 TRASY TEMATYCZNE
-    // =========================================================================
-    const PLACES_DATA = [
-      {
-        id: '01',
-        name: 'Muzeum Narodowe w Lublinie (Zamek Lubelski)',
-        nameEn: 'National Museum in Lublin (Lublin Castle)',
-        address: 'ul. Zamkowa 9',
-        lat: 51.2476,
-        lng: 22.5724,
-        category: 'Muzea i galerie',
-        routeBadge: 'Trasa 1',
-        hours: 'wt–nd 9:00–17:00',
-        tickets: 'Biletowany (25 zł normalny / 15 zł ulgowy)',
-        ticketUrl: 'https://zamek-lublin.pl',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Muzeum+Narodowe+w+Lublinie+Zamek+Lubelski',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Lublin_Castle_2018.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Zabytkowy zamek królewski na wzgórzu. Zobaczysz tu słynną Kaplicę Trójcy Świętej z unikalnymi malowidłami, donżon z widokiem na miasto oraz galerie malarstwa.',
-        plainDescEn: 'Historic royal castle on the hill featuring the famous Holy Trinity Chapel, viewing tower, and Polish art galleries.',
-        attractions: 'Kaplica Trójcy Świętej, taras widokowy na donżonie, obraz „Unia Lubelska” Jana Matejki.',
-        accessibilityNote: 'Winda i toalety dla osób z niepełnosprawnościami w głównym gmachu; wejście do Kaplicy Trójcy Świętej posiada progi.',
-        tags: ['Seniorzy', 'Dzieci'],
-        wheelchair: false
-      },
-      {
-        id: '02',
-        name: 'Muzeum Historii Miasta Lublina (Brama Krakowska)',
-        nameEn: 'Museum of the History of Lublin (Krakowska Gate)',
-        address: 'pl. Łokietka 3',
-        lat: 51.2474,
-        lng: 22.5663,
-        category: 'Muzea i galerie',
-        routeBadge: 'Trasa 1',
-        hours: 'wt–nd 9:00–17:00',
-        tickets: 'Biletowany (15 zł normalny / 10 zł ulgowy)',
-        ticketUrl: 'https://zamek-lublin.pl/oddzialy/muzeum-historii-miasta-lublina/',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Brama+Krakowska+Lublin',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Brama_Krakowska_w_Lublinie_2018.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'XIV-wieczna brama wjazdowa na Stare Miasto i symbol Lublina. Na pięciu kondygnacjach poznasz dzieje miasta od średniowiecza po XX wiek.',
-        plainDescEn: '14th-century city gate and symbol of Lublin housing exhibitions on the city’s history.',
-        attractions: 'Panorama Starego Miasta z najwyższego piętra, dawne fotografie i pamiątki miejskie.',
-        accessibilityNote: 'Brak windy – na kolejne piętra wieży prowadzą wąskie, zabytkowe schody.',
-        tags: ['Dzieci'],
-        wheelchair: false
-      },
-      {
-        id: '03',
-        name: 'Lubelska Trasa Podziemna',
-        nameEn: 'Lublin Underground Trail',
-        address: 'Rynek 1 (Trybunał Koronny)',
-        lat: 51.2481,
-        lng: 22.5682,
-        category: 'Muzea i galerie',
-        routeBadge: 'Trasa 1',
-        hours: 'wt–nd 10:00–18:00',
-        tickets: 'Biletowany (24 zł normalny / 18 zł ulgowy)',
-        ticketUrl: 'https://teatrnn.pl/podziemia/',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Lubelska+Trasa+Podziemna',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Trybunal_Koronny_Lublin_2018.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Ok. 300-metrowy szlak biegnący zabytkowymi piwnicami kupieckimi pod Starym Miastem. Finałem spaceru jest multimedialna makieta wielkiego pożaru Lublina z 1719 roku.',
-        plainDescEn: '300-meter trail through historic merchant cellars beneath the Old Town with a multimedia fire show.',
-        attractions: '3 kondygnacje podziemi, inscenizacja pożaru Lublina, makiety dawnego miasta.',
-        accessibilityNote: 'Liczne strome schody w dół, brak windy, stała temperatura ok. 10°C (trasa niedostępna dla wózków).',
-        tags: ['Dzieci'],
-        wheelchair: false
-      },
-      {
-        id: '04',
-        name: 'Centrum Kultury w Lublinie',
-        nameEn: 'Centre for Culture in Lublin',
-        address: 'ul. Peowiaków 12',
-        lat: 51.2454,
-        lng: 22.5594,
-        category: 'Domy i centra kultury',
-        routeBadge: 'Trasa 2',
-        hours: 'codziennie 10:00–21:00',
-        tickets: 'Wstęp wolny do przestrzeni wspólnych / bilety na spektakle',
-        ticketUrl: 'https://ck.lublin.pl',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Centrum+Kultury+w+Lublinie',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Lublin_ul._Peowiakow_12_klasztor_powizytkowski.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Główny miejski ośrodek kultury współczesnej w dawnym klasztorze powizytkowskim. Odbywają się tu spektakle, koncerty, pokazy kina studyjnego i wystawy.',
-        plainDescEn: 'Main municipal contemporary arts center hosting theater, concerts, cinema, and exhibitions.',
-        attractions: 'Wirydarz (zielony dziedziniec), Kino CK, galerie sztuki i czytelnia.',
-        accessibilityNote: 'Pełna dostępność architektoniczna: windy, podjazdy, pętla indukcyjna oraz toalety dla OzN.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci'],
-        wheelchair: true
-      },
-      {
-        id: '05',
-        name: 'Pomnik Unii Lubelskiej',
-        nameEn: 'Monument of the Union of Lublin',
-        address: 'pl. Litewski',
-        lat: 51.2478,
-        lng: 22.5606,
-        category: 'Murale i pomniki',
-        routeBadge: 'Trasa 2',
-        hours: 'Otwarte 24/7',
-        tickets: 'Bezpłatnie',
-        ticketUrl: 'https://lublin.eu',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Pomnik+Unii+Lubelskiej+Lublin',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Pomnik_Unii_Lubelskiej_w_Lublinie_2018.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Klasycystyczny obelisk w sercu Placu Litewskiego upamiętniający zawarcie unii polsko-litewskiej w 1569 roku – jedno z najważniejszych wydarzeń w historii Europy.',
-        plainDescEn: 'Classicist obelisk on Litewski Square commemorating the 1569 Polish-Lithuanian Union.',
-        attractions: 'Płaskorzeźba przedstawiająca Polskę i Litwę, fontanna multimedialna obok, Portal Lublin–Wilno.',
-        accessibilityNote: 'Płaska, równa nawierzchnia odnowionego placu bez krawężników – pełna dostępność dla wózków.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci', 'Zwierzęta'],
-        wheelchair: true
-      },
-      {
-        id: '06',
-        name: 'Mural Aleksandry Mirosław',
-        nameEn: 'Aleksandra Mirosław Mural (AR)',
-        address: 'ul. Krakowskie Przedmieście 55',
-        lat: 51.2469,
-        lng: 22.5559,
-        category: 'Murale i pomniki',
-        routeBadge: 'Trasa 2',
-        hours: 'Otwarte 24/7',
-        tickets: 'Bezpłatnie',
-        ticketUrl: 'https://lublin.eu',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Krakowskie+Przedmiescie+55+Lublin',
-        imageUrl: '',
-        imageCredit: 'Ilustracja LUBguide AR (1:1)',
-        plainDesc: 'Wielkoformatowy mural autorstwa Michała Ćwieka (UMCS, 2024) prezentujący w skali 1:1 rekordowy bieg wspinaczkowy mistrzyni olimpijskiej z Lublina (15 m w 6,24 s).',
-        plainDescEn: '1:1 scale mural depicting Lublin Olympic champion Aleksandra Mirosław’s world record climb (6.24s).',
-        attractions: 'Interaktywna wizualizacja biegu 6,24 s na 15-metrowej ścianie kamienicy.',
-        accessibilityNote: 'Widoczny bezpośrednio z poziomu szerokiego, płaskiego chodnika na deptaku.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci', 'Zwierzęta'],
-        wheelchair: true,
-        hasAr: true
-      },
-      {
-        id: '07',
-        name: 'Zaułek Hartwigów (mural poetycki)',
-        nameEn: 'Hartwig Alley (Poetic Mural)',
-        address: 'przejście ul. Rybna – ul. Kowalska',
-        lat: 51.2492,
-        lng: 22.5673,
-        category: 'Murale i pomniki',
-        routeBadge: 'Trasa 2',
-        hours: 'Otwarte 24/7',
-        tickets: 'Bezpłatnie',
-        ticketUrl: 'https://lublin.eu',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Zaulek+Hartwigow+Lublin',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Lublin_Zaulek_Hartwigow.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Nastrojowe przejście łączące Stare Miasto z ul. Kowalską, poświęcone wybitnej lubelskiej poetce Julii Hartwig i fotografowi Edwardowi Hartwigowi.',
-        plainDescEn: 'Atmospheric passage featuring poems by Julia Hartwig painted on the walls and stairs.',
-        attractions: 'Wiersze Julii Hartwig wypisane na elewacji i stopniach schodów, klimatyczne oświetlenie.',
-        accessibilityNote: 'Zaułek składa się ze stromych schodów – brak podjazdu dla wózków.',
-        tags: ['Zwierzęta'],
-        wheelchair: false
-      },
-      {
-        id: '08',
-        name: 'Muzeum Wsi Lubelskiej (Skansen)',
-        nameEn: 'Lublin Open Air Village Museum',
-        address: 'al. Warszawska 96 (Sławin)',
-        lat: 51.2611,
-        lng: 22.5078,
-        category: 'Muzea i galerie',
-        routeBadge: 'Trasa 3',
-        hours: 'codziennie 9:00–17:00',
-        tickets: 'Biletowany (25 zł normalny / 15 zł ulgowy)',
-        ticketUrl: 'https://skansen.lublin.pl',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Muzeum+Wsi+Lubelskiej',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Muzeum_Wsi_Lubelskiej_wiatrak.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Jeden z największych skansenów w Polsce. Zobaczysz tu zabytkowe chaty, dwory, wiatraki oraz zrekonstruowane przedwojenne miasteczko prowincjonalne.',
-        plainDescEn: 'Expansive open-air museum showcasing historic wooden architecture, windmills, and a pre-war town.',
-        attractions: 'Sektor Miasteczko, zabytkowy kościół z Matczyna, zwierzęta gospodarskie i ogrody.',
-        accessibilityNote: 'Rozległy teren zielony; główne alejki są utwardzone, lokalnie występuje kostka brukowa i wzniesienia.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci'],
-        wheelchair: true
-      },
-      {
-        id: '09',
-        name: 'Ogród Botaniczny UMCS',
-        nameEn: 'UMCS Botanical Garden',
-        address: 'ul. Sławinkowska 3 (Sławin)',
-        lat: 51.2633,
-        lng: 22.5150,
-        category: 'Przyroda i przestrzeń',
-        routeBadge: 'Trasa 3',
-        hours: 'sezonowo 9:00–19:00',
-        tickets: 'Biletowany (16 zł normalny / 10 zł ulgowy)',
-        ticketUrl: 'https://www.umcs.pl/pl/ogrod-botaniczny.htm',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Ogrod+Botaniczny+UMCS+Lublin',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Dworek_Kosciuszkow_Lublin.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Zielona oaza na Sławinie z ponad 7 tysiącami gatunków roślin z całego świata, stawami oraz zabytkowym Dworkiem Kościuszków.',
-        plainDescEn: 'Lush botanical garden on Sławin featuring over 7,000 plant species and the historic Kościuszko Manor.',
-        attractions: 'Dworek Kościuszków, rozarium, alpinarium, stawy i pomniki przyrody.',
-        accessibilityNote: 'Większość głównych alejek posiada gładką nawierzchnię asfaltową dostępną dla wózków.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci'],
-        wheelchair: true
-      },
-      {
-        id: '10',
-        name: 'Dom Kultury LSM',
-        nameEn: 'LSM Community Cultural Center',
-        address: 'ul. K. Wallenroda 4a (LSM)',
-        lat: 51.2393,
-        lng: 22.5332,
-        category: 'Domy i centra kultury',
-        routeBadge: 'Trasa 3',
-        hours: 'pon–pt 9:00–20:00',
-        tickets: 'Wstęp wolny / bilety na wybrane wydarzenia',
-        ticketUrl: 'https://domkulturylsm.pl',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Dom+Kultury+LSM+Lublin',
-        imageUrl: '',
-        imageCredit: 'Ilustracja LUBguide (Osiedle LSM)',
-        plainDesc: 'Ikoniczny osiedlowy ośrodek kultury w sercu Lubelskiej Spółdzielni Mieszkaniowej. Miejsce warsztatów, wystaw, koncertów i spotkań lokalnej społeczności.',
-        plainDescEn: 'Iconic neighborhood cultural hub in the modernist LSM district hosting workshops and concerts.',
-        attractions: 'Galeria wystawiennicza, sala widowiskowa, modernistyczna architektura osiedla LSM.',
-        accessibilityNote: 'Wejście wyposażone w wygodny podjazd dla wózków; sala widowiskowa i galeria na parterze.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci'],
-        wheelchair: true
-      },
-      {
-        id: '11',
-        name: 'Dolina Bystrzycy (ścieżka przyrodnicza)',
-        nameEn: 'Bystrzyca River Valley Trail',
-        address: 'rejon ul. Nadbystrzyckiej / Parku Ludowego',
-        lat: 51.2345,
-        lng: 22.5645,
-        category: 'Przyroda i przestrzeń',
-        routeBadge: 'Trasa 3',
-        hours: 'Otwarte 24/7',
-        tickets: 'Bezpłatnie',
-        ticketUrl: 'https://lublin.eu',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Park+Ludowy+Lublin+Bystrzyca',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Bystrzyca_Lublin_Park_Ludowy.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Malowniczy korytarz ekologiczny biegnący wzdłuż rzeki Bystrzycy, łączący zrewitalizowany Park Ludowy z terenami nad Zalewem Zemborzyckim.',
-        plainDescEn: 'Scenic riverside greenway connecting People’s Park with Zemborzycki Reservoir.',
-        attractions: 'Wydzielona ścieżka pieszo-rowerowa, punkty obserwacji ptaków, strefy relaksu nad wodą.',
-        accessibilityNote: 'Płaska, szeroka nawierzchnia asfaltowa bez barier architektonicznych – idealna dla wózków i rowerów.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci', 'Zwierzęta'],
-        wheelchair: true
-      },
-      {
-        id: '12',
-        name: 'Zalew Zemborzycki (Słoneczny Wrotków)',
-        nameEn: 'Zemborzycki Reservoir (Słoneczny Wrotków)',
-        address: 'ul. Krężnicka / ul. Żeglarska',
-        lat: 51.1862,
-        lng: 22.5342,
-        category: 'Przyroda i przestrzeń',
-        routeBadge: 'Trasa 3',
-        hours: 'Otwarte 24/7',
-        tickets: 'Bezpłatnie (teren spacerowy)',
-        ticketUrl: 'https://mosir.lublin.pl',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Zalew+Zemborzycki+Sloneczny+Wrotkow',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Zalew_Zemborzycki_Lublin.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Największy teren rekreacyjny Lublina otoczony lasem Dąbrowa. Idealne miejsce na odpoczynek po długim spacerze, sporty wodne i kontakt z naturą.',
-        plainDescEn: 'Lublin’s largest recreational reservoir surrounded by forest, offering walking promenades and water sports.',
-        attractions: 'Promenada spacerowa, molo, przystanie żeglarskie, leśne szlaki w Lesie Dąbrowa.',
-        accessibilityNote: 'Utwardzone alejki spacerowe nad samą wodą, dostępne parkingi i przystanki MPK w pobliżu.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci', 'Zwierzęta'],
-        wheelchair: true
-      },
-      {
-        id: '13',
-        name: 'Ośrodek „Brama Grodzka – Teatr NN”',
-        nameEn: 'Grodzka Gate – NN Theatre Centre',
-        address: 'ul. Grodzka 21',
-        lat: 51.2491,
-        lng: 22.5707,
-        category: 'Domy i centra kultury',
-        routeBadge: 'Punkt wolny',
-        hours: 'pon–pt 9:00–17:00',
-        tickets: 'Wstęp wolny (wymagana rezerwacja na oprowadzanie)',
-        ticketUrl: 'https://teatrnn.pl',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Brama+Grodzka+Teatr+NN+Lublin',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Brama_Grodzka_w_Lublinie_2018.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Instytucja pamięci mieszcząca się w bramie łączącej dawne miasto chrześcijańskie i żydowskie. Prowadzi unikalne wystawy i projekty edukacyjne o historii Lublina.',
-        plainDescEn: 'Memory institution situated in the historic gate linking former Christian and Jewish quarters.',
-        attractions: 'Wystawa „Lublin. Pamięć Miejsca”, archiwum historii mówionej, Misterium Światła i Ciemności.',
-        accessibilityNote: 'Zabytkowa brama miejska – wewnątrz występują liczne schody (ograniczona dostępność dla wózków).',
-        tags: ['Seniorzy'],
-        wheelchair: false
-      },
-      {
-        id: '14',
-        name: 'Warsztaty Kultury w Lublinie',
-        nameEn: 'Workshops of Culture in Lublin',
-        address: 'ul. Grodzka 5a / 7',
-        lat: 51.2484,
-        lng: 22.5695,
-        category: 'Domy i centra kultury',
-        routeBadge: 'Punkt wolny',
-        hours: 'pon–pt 10:00–18:00',
-        tickets: 'Wstęp wolny',
-        ticketUrl: 'https://warsztatykultury.pl',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Warsztaty+Kultury+Lublin',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Lublin_ul._Grodzka_7.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Organizator największych lubelskich festiwali: Nocy Kultury, Carnavalu Sztukmistrzów, Wschodu Kultury – Innych Brzmień oraz Re:tradycji.',
-        plainDescEn: 'Organizer of Lublin’s flagship festivals including Night of Culture and Carnaval Sztukmistrzów.',
-        attractions: 'Zaułek Hartwigów, pracownie fotograficzne i artystyczne, bezpłatne warsztaty i wystawy.',
-        accessibilityNote: 'Zabytkowa kamienica ze schodami wewnątrz; wydarzenia plenerowe odbywają się w przestrzeni bez barier.',
-        tags: ['Dzieci'],
-        wheelchair: false
-      },
-      {
-        id: '15',
-        name: 'Centrum Spotkania Kultur (CSK)',
-        nameEn: 'Centre for the Meeting of Cultures (CSK)',
-        address: 'pl. Teatralny 1',
-        lat: 51.2468,
-        lng: 22.5498,
-        category: 'Domy i centra kultury',
-        routeBadge: 'Punkt wolny',
-        hours: 'codziennie 8:00–22:00',
-        tickets: 'Wstęp wolny do budynku i na tarasy / bilety na spektakle',
-        ticketUrl: 'https://csklublin.pl',
-        googleUrl: 'https://www.google.com/maps/search/?api=1&query=Centrum+Spotkania+Kultur+Lublin',
-        imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Centrum_Spotkania_Kultur_w_Lublinie.jpg?width=800',
-        imageCredit: 'Wikimedia Commons (CC BY-SA)',
-        plainDesc: 'Nowoczesna, architektoniczna ikona Lublina łącząca surowy beton, szkło i zieleń. Na dachu budynku znajdują się ogrody z pasieką i widokiem na panoramę miasta.',
-        plainDescEn: 'Modern architectural landmark featuring rooftop gardens, art galleries, and a concert hall.',
-        attractions: 'Szklane tarasy widokowe i ogrody na dachu, miejska pasieka, galerie fotografii i designu.',
-        accessibilityNote: 'Wzorcowa dostępność architektoniczna: przestronne windy na wszystkie piętra i tarasy, brak progów.',
-        tags: ['Wózek', 'Seniorzy', 'Dzieci'],
-        wheelchair: true
-      }
-    ];
-
-    // Generator niezawodnych ilustracji architektonicznych SVG (gdy zdjęcie z sieci nie załaduje się lub dla obiektów bez zewnętrznego URL)
-    function getPlaceFallbackSvgDataUri(place) {
-      const palettes = {
-        'Muzea i galerie': { bg1: '#D52B1E', bg2: '#7F1D1D', accent: '#FDE68A' },
-        'Domy i centra kultury': { bg1: '#009FE3', bg2: '#0C4A6E', accent: '#BAE6FD' },
-        'Murale i pomniki': { bg1: '#1D1D1B', bg2: '#44403C', accent: '#D52B1E' },
-        'Przyroda i przestrzeń': { bg1: '#007A33', bg2: '#14532D', accent: '#BBF7D0' }
-      };
-      const pal = palettes[place.category] || palettes['Muzea i galerie'];
-
-      let motif = '';
-      if (place.id === '06') {
-        motif = `
-          <rect x="250" y="20" width="300" height="240" rx="8" fill="#EFE6D5" opacity="0.95"/>
-          <line x1="400" y1="30" x2="400" y2="250" stroke="#D52B1E" stroke-width="4" stroke-dasharray="10 8"/>
-          <circle cx="400" cy="70" r="14" fill="#D52B1E"/>
-          <text x="400" y="75" font-family="Inter,sans-serif" font-size="13" font-weight="800" fill="#FFFFFF" text-anchor="middle">6,24s</text>
-          <polygon points="385,120 400,110 395,130" fill="#D52B1E"/>
-          <polygon points="415,165 400,155 405,175" fill="#D52B1E"/>
-          <polygon points="388,210 400,200 395,220" fill="#D52B1E"/>
-        `;
-      } else if (place.category === 'Muzea i galerie') {
-        motif = `
-          <polygon points="400,45 530,115 270,115" fill="${pal.accent}" opacity="0.9"/>
-          <rect x="290" y="115" width="220" height="110" rx="4" fill="#FFFFFF" opacity="0.9"/>
-          <rect x="320" y="135" width="24" height="90" fill="${pal.bg1}"/>
-          <rect x="388" y="135" width="24" height="90" fill="${pal.bg1}"/>
-          <rect x="456" y="135" width="24" height="90" fill="${pal.bg1}"/>
-        `;
-      } else if (place.category === 'Domy i centra kultury') {
-        motif = `
-          <rect x="260" y="70" width="280" height="150" rx="12" fill="#FFFFFF" opacity="0.92"/>
-          <path d="M350 220V145C350 120 370 105 400 105C430 105 450 120 450 145V220H350Z" fill="${pal.bg1}"/>
-          <circle cx="310" cy="125" r="16" fill="${pal.accent}"/>
-          <circle cx="490" cy="125" r="16" fill="${pal.accent}"/>
-        `;
-      } else if (place.category === 'Murale i pomniki') {
-        motif = `
-          <polygon points="400,40 422,195 378,195" fill="#FFFFFF" opacity="0.95"/>
-          <rect x="355" y="195" width="90" height="28" rx="4" fill="${pal.accent}"/>
-          <circle cx="400" cy="115" r="10" fill="${pal.accent}"/>
-        `;
-      } else {
-        motif = `
-          <path d="M160 220 Q280 120 400 190 T640 160 L640 250 L160 250 Z" fill="#FFFFFF" opacity="0.25"/>
-          <circle cx="340" cy="135" r="45" fill="${pal.accent}" opacity="0.9"/>
-          <circle cx="430" cy="120" r="55" fill="#FFFFFF" opacity="0.85"/>
-          <rect x="335" y="175" width="10" height="45" fill="#1D1D1B"/>
-          <rect x="425" y="170" width="12" height="50" fill="#1D1D1B"/>
-        `;
-      }
-
-      const safeTitle = place.name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="800" height="320" viewBox="0 0 800 320">
-          <defs>
-            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="${pal.bg1}"/>
-              <stop offset="100%" stop-color="${pal.bg2}"/>
-            </linearGradient>
-          </defs>
-          <rect width="800" height="320" fill="url(#g)"/>
-          ${motif}
-          <rect x="0" y="245" width="800" height="75" fill="#000000" opacity="0.45"/>
-          <text x="32" y="282" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="800" fill="#FFFFFF">#${place.id} · ${safeTitle}</text>
-          <text x="32" y="304" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="600" fill="#E5E7EB">${place.address} · LUBguide</text>
-        </svg>
-      `;
-      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
-    }
-
-    function getPlaceImageSrc(place) {
-      return place.imageUrl && place.imageUrl.trim() !== ''
-        ? place.imageUrl
-        : getPlaceFallbackSvgDataUri(place);
-    }
-
-    const ROUTES_DATA = [
-      {
-        id: 'route-1',
-        title: 'Szlakiem lubelskich muzeów',
-        titleEn: 'Trail of Lublin Museums',
-        distanceKm: 1.5,
-        walkMinutes: 20,
-        difficulty: 'Średni',
-        difficultyEn: 'Moderate',
-        badgeColor: 'bg-lublin-red/10 text-lublin-red',
-        description: 'Pigułka historii Lublina od XII-wiecznego grodu i Kaplicy Trójcy Świętej, przez miejskie mury obronne, aż po podziemne piwnice kupieckie pod Rynkiem.',
-        descriptionEn: 'A capsule of Lublin history from the 12th-century castle and city walls to underground merchant cellars.',
-        pointIds: ['01', '02', '03']
-      },
-      {
-        id: 'route-2',
-        title: 'Miasto słowa, sztuki i ulicy',
-        titleEn: 'City of Word, Art & Street',
-        distanceKm: 2.1,
-        walkMinutes: 30,
-        difficulty: 'Łatwy',
-        difficultyEn: 'Easy',
-        badgeColor: 'bg-lublin-green/10 text-lublin-green',
-        description: 'Spacer łączący najważniejszy ośrodek kultury współczesnej z historią na placu Litewskim, wielkoformatowym muralem mistrzyni olimpijskiej oraz poetyckim zaułkiem.',
-        descriptionEn: 'A walk connecting Lublin’s contemporary arts center, Litewski Square, the Olympic mural, and Poetic Alley.',
-        pointIds: ['04', '05', '06', '07']
-      },
-      {
-        id: 'route-3',
-        title: 'Zielony Lublin poza centrum',
-        titleEn: 'Green Lublin Beyond the Center',
-        distanceKm: 7.8,
-        walkMinutes: 105,
-        difficulty: 'Wymagający',
-        difficultyEn: 'Challenging',
-        badgeColor: 'bg-lublin-blue/10 text-lublin-blueDark',
-        description: 'Odkrywanie mniej oczywistej strony miasta z dala od zatłoczonego Śródmieścia – od lubelskiej wsi i ogrodu na Sławinie, przez osiedle LSM, aż po nadrzeczne tereny nad zalewem.',
-        descriptionEn: 'Discovering Lublin off the beaten track: from Sławin’s open-air museum and botanical garden to LSM and the reservoir.',
-        pointIds: ['08', '09', '10', '11', '12']
-      }
-    ];
-
-    // Domyślny punkt startowy (Plac Litewski / Centrum Lublina) jeśli brak GPS
-    const DEFAULT_ORIGIN = {
-      name: 'Centrum Lublina (Plac Litewski)',
-      lat: 51.2478,
-      lng: 22.5606
-    };
-
-    // =========================================================================
-    // 2. STAN APLIKACJI I ZARZĄDZANIE LOCALSTORAGE
-    // =========================================================================
-    const STORAGE_KEY = 'lubguide_mvp_state_v1';
-
-    let state = {
-      visitedIds: [],
-      completedRouteIds: [],
-      selectedPlaceId: null,
-      previousOrigin: { ...DEFAULT_ORIGIN },
-      userGps: null,
-      categoryFilter: 'ALL',
-      wheelchairOnly: false,
-      transportMode: 'foot',       // foot | bike | transit | car
-      routeTransportMode: 'foot',  // dla zakładki Trasy
-      activeRouteId: null,         // aktywna trasa tematyczna
-      activeLeg: null,             // { from: {name, lat, lng}, to: placeObj, distanceKm }
-      lang: 'pl',
-      highContrast: false,
-      fontScale: 1
-    };
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          state.visitedIds = Array.isArray(parsed.visitedIds) ? parsed.visitedIds : [];
-          state.completedRouteIds = Array.isArray(parsed.completedRouteIds) ? parsed.completedRouteIds : [];
-        }
-      } catch (e) {
-        console.warn('Nie udało się odczytać localStorage:', e);
-      }
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          visitedIds: state.visitedIds,
-          completedRouteIds: state.completedRouteIds
-        }));
-      } catch (e) {
-        console.warn('Nie udało się zapisać w localStorage:', e);
-      }
-    }
-
-    // =========================================================================
-    // 3. WEB AUDIO API: GENEROWANIE DŹWIĘKU SUKCESU (BEZ PLIKÓW MP3)
-    // =========================================================================
-    function playSuccessChime(isRouteComplete = false) {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const now = ctx.currentTime;
-
-        const notes = isRouteComplete ? [523.25, 659.25, 783.99, 1046.50] : [523.25, 659.25, 783.99];
-        notes.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
-
-          gain.gain.setValueAtTime(0.001, now + idx * 0.11);
-          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.11 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.45);
-
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + idx * 0.11);
-          osc.stop(now + idx * 0.11 + 0.48);
-        });
-      } catch (e) {
-        console.warn('Web Audio API niedostępne:', e);
-      }
-    }
-
-    // =========================================================================
-    // 4. OBLICZENIA GEOGRAFICZNE (WZÓR HAVERSINE'A) I FORMATOWANIE CZASU
-    // =========================================================================
-    function calculateDistanceKm(lat1, lon1, lat2, lon2) {
-      const R = 6371;
-      const dLat = (lat2 - lat1) * Math.PI / 180;
-      const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return R * c;
-    }
-
-    function formatDistance(km) {
-      if (km < 1) {
-        return `${Math.round(km * 1000)} m`;
-      }
-      return `${km.toFixed(1).replace('.', ',')} km`;
-    }
-
-    function estimateTravelMinutes(distanceKm, mode) {
-      const urbanKm = distanceKm * 1.25;
-      switch (mode) {
-        case 'foot':
-          return Math.max(2, Math.round((urbanKm / 4.5) * 60));
-        case 'bike':
-          return Math.max(1, Math.round((urbanKm / 14.0) * 60));
-        case 'transit':
-          return Math.max(5, Math.round((urbanKm / 18.0) * 60 + 6));
-        case 'car':
-          return Math.max(2, Math.round((urbanKm / 26.0) * 60 + 3));
-        default:
-          return Math.max(2, Math.round((urbanKm / 4.5) * 60));
-      }
-    }
-
-    function formatDuration(minutes) {
-      if (minutes < 60) {
-        return `${minutes} min`;
-      }
-      const h = Math.floor(minutes / 60);
-      const m = minutes % 60;
-      return m > 0 ? `${h} godz. ${m} min` : `${h} godz.`;
-    }
-
-    // =========================================================================
-    // 5. INICJALIZACJA MAPY LEAFLET.JS (DANE OPENSTREETMAP BEZ BLOKAD REFERER)
+    // 5. INICJALIZACJA MAPY LEAFLET.JS (OFICJALNY OPENSTREETMAP + FALLBACK)
     // =========================================================================
     let map = null;
-    let voyagerTileLayer = null;
-    let osmClassicTileLayer = null;
-    let currentTileType = 'voyager';
+    let osmTileLayer = null;
+    let altTileLayer = null;
+    let currentTileType = 'osm';
+    let osmErrorCount = 0;
     let markersLayer = null;
     let routeLayer = null;
     let userLocationMarker = null;
@@ -1248,20 +662,27 @@
         zoomControl: true
       });
 
-      // Warstwa domyślna: CARTO Voyager (100% danych OpenStreetMap, szybki CDN, działa w każdym iframe i bez blokad Referer)
-      voyagerTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; CARTO',
-        subdomains: 'abcd',
-        maxZoom: 19
-      });
-
-      // Klasyczne kafelki OpenStreetMap (opcjonalne – działają na pełnym hostingu HTTP/HTTPS z nagłówkiem Referer)
-      osmClassicTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      // Warstwa domyślna: Oficjalny OpenStreetMap (bez klucza API, działa natywnie na GitHub Pages)
+      osmTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
         maxZoom: 19
       });
 
-      voyagerTileLayer.addTo(map);
+      // Warstwa zapasowa: Esri World Street Map (100% darmowa, bez klucza API i bez blokad nagłówka Referer)
+      altTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, (c) OpenStreetMap contributors, and the GIS User Community',
+        maxZoom: 19
+      });
+
+      // Automatyczny fallback: jeśli środowisko (np. podgląd iframe) blokuje tile.openstreetmap.org, przełącz na warstwę zapasową
+      osmTileLayer.on('tileerror', () => {
+        osmErrorCount++;
+        if (osmErrorCount >= 2 && currentTileType === 'osm') {
+          setMapTileLayer('alt', true);
+        }
+      });
+
+      osmTileLayer.addTo(map);
 
       markersLayer = L.layerGroup().addTo(map);
       routeLayer = L.layerGroup().addTo(map);
@@ -1269,23 +690,27 @@
       renderMarkers();
     }
 
-    function setMapTileLayer(type) {
+    function setMapTileLayer(type, isAutoFallback = false) {
       if (!map || type === currentTileType) return;
       currentTileType = type;
 
-      const voyagerBtn = document.getElementById('tile-btn-voyager');
       const osmBtn = document.getElementById('tile-btn-osm');
+      const altBtn = document.getElementById('tile-btn-alt');
 
-      if (type === 'voyager') {
-        map.removeLayer(osmClassicTileLayer);
-        voyagerTileLayer.addTo(map);
-        voyagerBtn.className = 'px-2.5 py-1.5 rounded-lg bg-lublin-red text-white transition hc-btn-primary';
-        osmBtn.className = 'px-2.5 py-1.5 rounded-lg text-stone-700 hover:bg-stone-100 transition hc-btn-secondary';
-      } else {
-        map.removeLayer(voyagerTileLayer);
-        osmClassicTileLayer.addTo(map);
+      if (type === 'osm') {
+        osmErrorCount = 0;
+        map.removeLayer(altTileLayer);
+        osmTileLayer.addTo(map);
         osmBtn.className = 'px-2.5 py-1.5 rounded-lg bg-lublin-red text-white transition hc-btn-primary';
-        voyagerBtn.className = 'px-2.5 py-1.5 rounded-lg text-stone-700 hover:bg-stone-100 transition hc-btn-secondary';
+        altBtn.className = 'px-2.5 py-1.5 rounded-lg text-stone-700 hover:bg-stone-100 transition hc-btn-secondary';
+      } else {
+        map.removeLayer(osmTileLayer);
+        altTileLayer.addTo(map);
+        altBtn.className = 'px-2.5 py-1.5 rounded-lg bg-lublin-red text-white transition hc-btn-primary';
+        osmBtn.className = 'px-2.5 py-1.5 rounded-lg text-stone-700 hover:bg-stone-100 transition hc-btn-secondary';
+        if (isAutoFallback) {
+          console.info('Przełączono automatycznie na zapasową warstwę mapy.');
+        }
       }
     }
 
